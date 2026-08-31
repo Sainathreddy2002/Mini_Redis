@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"net"
 )
@@ -10,6 +11,7 @@ func startServer() {
 	if err != nil {
 		panic(err)
 	}
+	store := NewStore()
 	defer listener.Close()
 	fmt.Println("Server listening on :6379")
 	for {
@@ -21,20 +23,39 @@ func startServer() {
 		fmt.Println("Client connected", conn.RemoteAddr())
 
 		// conn.Close()
-		go handleConnection(conn)
+		go handleConnection(conn, store)
 	}
 }
 
-func handleConnection(conn net.Conn) {
+func handleConnection(conn net.Conn, store *Store) {
 	defer conn.Close()
-	buf := make([]byte, 1024)
-
+	reader := bufio.NewReader(conn)
 	for {
-		n, err := conn.Read(buf)
+		line, err := reader.ReadString('\n')
 		if err != nil {
 			return
 		}
-		fmt.Println("Client sends his shit: ", string(buf[:n]))
-		conn.Write(buf[:n])
+		command, commandErr := ParseCommand(line)
+		if commandErr != nil {
+			conn.Write([]byte("-ERR " + commandErr.Error() + "\r\n"))
+			continue
+		}
+
+		switch command.Name {
+		case "SET":
+			store.Set(command.Args[0], command.Args[1])
+			conn.Write([]byte("Set success\r\n"))
+		case "GET":
+			val, err := store.Get(command.Args[0])
+			if err != nil {
+				conn.Write([]byte("-ERR no such key\r\n"))
+			} else {
+				conn.Write([]byte(val + "\r\n"))
+			}
+		case "DELETE":
+			store.Delete(command.Args[0])
+			conn.Write([]byte("Delete success\r\n"))
+		}
+		fmt.Println("Client sends his shit: ", string(line))
 	}
 }
