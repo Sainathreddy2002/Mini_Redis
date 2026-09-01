@@ -31,11 +31,13 @@ func handleConnection(conn net.Conn, store *Store) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
 	for {
-		line, err := reader.ReadString('\n')
+		parts, err := ParseRESP(reader)
 		if err != nil {
+			fmt.Println(err)
 			return
 		}
-		command, commandErr := ParseCommand(line)
+
+		command, commandErr := ParseCommand(parts)
 		if commandErr != nil {
 			conn.Write([]byte("-ERR " + commandErr.Error() + "\r\n"))
 			continue
@@ -56,6 +58,6 @@ func handleConnection(conn net.Conn, store *Store) {
 			store.Delete(command.Args[0])
 			conn.Write([]byte("Delete success\r\n"))
 		}
-		fmt.Println("Client sends his shit: ", string(line))
+		fmt.Println("Client sends his shit: ", parts)
 	}
 }

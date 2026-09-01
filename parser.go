@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"errors"
+	"fmt"
+	"io"
+	"strconv"
 	"strings"
 )
 
@@ -10,8 +14,7 @@ type Command struct {
 	Args []string
 }
 
-func ParseCommand(line string) (Command, error) {
-	parts := strings.Fields(line)
+func ParseCommand(parts []string) (Command, error) {
 	if len(parts) == 0 {
 		return Command{}, errors.New("Empty command")
 	}
@@ -35,4 +38,56 @@ func ParseCommand(line string) (Command, error) {
 		Name: parts[0],
 		Args: parts[1:],
 	}, nil
+}
+
+func ParseRESP(reader *bufio.Reader) ([]string, error) {
+	line, err := reader.ReadString('\n')
+	if err != nil {
+		return nil, err
+	}
+	line = strings.TrimSpace(line)
+	if len(line) == 0 || line[0] != '*' {
+		return nil, errors.New("Expected array")
+	}
+	count, countErr := strconv.Atoi(line[1:])
+	if countErr != nil {
+		return nil, countErr
+	}
+	fmt.Println("Count is ", count)
+	commandArr := make([]string, 0, count)
+	for range count {
+		lengthLine, err := reader.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+		lengthLine = strings.TrimSpace(lengthLine)
+		if len(lengthLine) == 0 {
+			return nil, errors.New("Zero length bish")
+		}
+		if lengthLine[0] != '$' {
+			return nil, errors.New("expected bulk string")
+		}
+		length, lenErr := strconv.Atoi(lengthLine[1:])
+		if lenErr != nil {
+			return nil, lenErr
+		}
+		fmt.Println("Length of string: ", length)
+		buf := make([]byte, length)
+		_, readErr := io.ReadFull(reader, buf)
+		if readErr != nil {
+			return nil, readErr
+		}
+		value := string(buf)
+		fmt.Println("String : ", value)
+		terminator := make([]byte, 2)
+		_, terminatorErr := io.ReadFull(reader, terminator)
+		if terminatorErr != nil {
+			return nil, terminatorErr
+		}
+		if string(terminator) != "\r\n" {
+			return nil, errors.New("Invalid terminator")
+		}
+		commandArr = append(commandArr, value)
+	}
+	return commandArr, nil
 }
