@@ -29,6 +29,10 @@ func startServer() {
 
 func handleConnection(conn net.Conn, store *Store) {
 	defer conn.Close()
+
+	inTransaction := false
+	queue := []Command{}
+	responseQueue := [][]byte{}
 	reader := bufio.NewReader(conn)
 	for {
 		parts, err := ParseRESP(reader)
@@ -39,25 +43,59 @@ func handleConnection(conn net.Conn, store *Store) {
 
 		command, commandErr := ParseCommand(parts)
 		if commandErr != nil {
-			conn.Write([]byte("-ERR " + commandErr.Error() + "\r\n"))
+			conn.Write(SimpleStringError(commandErr.Error()))
 			continue
 		}
 
-		switch command.Name {
-		case "SET":
-			store.Set(command.Args[0], command.Args[1])
-			conn.Write([]byte("Set success\r\n"))
-		case "GET":
-			val, err := store.Get(command.Args[0])
-			if err != nil {
-				conn.Write([]byte("-ERR no such key\r\n"))
-			} else {
-				conn.Write([]byte(val + "\r\n"))
-			}
-		case "DELETE":
-			store.Delete(command.Args[0])
-			conn.Write([]byte("Delete success\r\n"))
+		if command.Name == "MULTI" {
+			inTransaction = true
+			conn.Write(SimpleStringSuccess("OK"))
+			continue
 		}
+
+		if command.Name == "EXEC" {
+			if !inTransaction {
+				conn.Write(SimpleStringError("ERR EXEC without MULTI"))
+				continue
+			}
+
+			for i := 0; i < len(queue); i++ {
+				responseQueue = append(responseQueue, ExecCommands(queue[i], store, conn))
+			}
+			conn.Write(ArrayResponse(responseQueue))
+			responseQueue = [][]byte{}
+			queue = []Command{}
+			inTransaction = false
+			continue
+		}
+
+		if inTransaction {
+			queue = append(queue, command)
+			conn.Write(SimpleStringSuccess("QUEUED"))
+			continue
+		}
+
+		conn.Write(ExecCommands(command, store, conn))
 		fmt.Println("Client sends his shit: ", parts)
+	}
+}
+
+func ExecCommands(command Command, store *Store, conn net.Conn) []byte {
+	switch command.Name {
+	case "SET":
+		store.Set(command.Args[0], command.Args[1])
+		return SimpleStringSuccess("Set success")
+	case "GET":
+		val, err := store.Get(command.Args[0])
+		if err != nil {
+			return NullBulkString()
+		} else {
+			return BulkString(val)
+		}
+	case "DELETE":
+		store.Delete(command.Args[0])
+		return SimpleStringSuccess("Delete successful")
+	default:
+		return SimpleStringSuccess("")
 	}
 }

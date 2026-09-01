@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -90,4 +91,25 @@ func ParseRESP(reader *bufio.Reader) ([]string, error) {
 		commandArr = append(commandArr, value)
 	}
 	return commandArr, nil
+}
+
+func SimpleStringSuccess(msg string) []byte {
+	return []byte("+" + msg + "\r\n")
+}
+
+func SimpleStringError(msg string) []byte {
+	return []byte("-" + msg + "\r\n")
+}
+
+func BulkString(msg string) []byte {
+	return []byte("$" + strconv.Itoa(len(msg)) + "\r\n" + msg + "\r\n")
+}
+
+func NullBulkString() []byte {
+	return []byte("$-1\r\n")
+}
+
+func ArrayResponse(responseQueue [][]byte) []byte {
+	prefix := []byte("*" + strconv.Itoa(len(responseQueue)))
+	return append(prefix, bytes.Join(responseQueue, []byte(""))...)
 }
