@@ -110,6 +110,6 @@ func NullBulkString() []byte {
 }
 
 func ArrayResponse(responseQueue [][]byte) []byte {
-	prefix := []byte("*" + strconv.Itoa(len(responseQueue)))
+	prefix := []byte("*" + strconv.Itoa(len(responseQueue)) + "\r\n")
 	return append(prefix, bytes.Join(responseQueue, []byte(""))...)
 }

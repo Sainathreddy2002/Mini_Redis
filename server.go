@@ -58,14 +58,21 @@ func handleConnection(conn net.Conn, store *Store) {
 				conn.Write(SimpleStringError("ERR EXEC without MULTI"))
 				continue
 			}
+			//Lock
+			store.mu.Lock()
 
 			for i := 0; i < len(queue); i++ {
-				responseQueue = append(responseQueue, ExecCommands(queue[i], store, conn))
+				responseQueue = append(responseQueue, ExecCommandsLocked(queue[i], store))
 			}
+
+			//Unlock
+			store.mu.Unlock()
+
 			conn.Write(ArrayResponse(responseQueue))
 			responseQueue = [][]byte{}
 			queue = []Command{}
 			inTransaction = false
+
 			continue
 		}
 
@@ -75,12 +82,12 @@ func handleConnection(conn net.Conn, store *Store) {
 			continue
 		}
 
-		conn.Write(ExecCommands(command, store, conn))
+		conn.Write(ExecCommands(command, store))
 		fmt.Println("Client sends his shit: ", parts)
 	}
 }
 
-func ExecCommands(command Command, store *Store, conn net.Conn) []byte {
+func ExecCommands(command Command, store *Store) []byte {
 	switch command.Name {
 	case "SET":
 		store.Set(command.Args[0], command.Args[1])
@@ -94,6 +101,26 @@ func ExecCommands(command Command, store *Store, conn net.Conn) []byte {
 		}
 	case "DELETE":
 		store.Delete(command.Args[0])
+		return SimpleStringSuccess("Delete successful")
+	default:
+		return SimpleStringSuccess("")
+	}
+}
+
+func ExecCommandsLocked(command Command, store *Store) []byte {
+	switch command.Name {
+	case "SET":
+		store.set(command.Args[0], command.Args[1])
+		return SimpleStringSuccess("Set success")
+	case "GET":
+		val, err := store.get(command.Args[0])
+		if err != nil {
+			return NullBulkString()
+		} else {
+			return BulkString(val)
+		}
+	case "DELETE":
+		store.delete(command.Args[0])
 		return SimpleStringSuccess("Delete successful")
 	default:
 		return SimpleStringSuccess("")
