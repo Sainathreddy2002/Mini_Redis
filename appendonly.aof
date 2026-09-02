@@ -1,0 +1,8 @@
+SET user:1 alice
+SET user:2 bob
+INCR visits
+INCR visits
+EXPIRE user:1 120
+DELETE user:2
+SET foo bar EX 60
+SET baz qux

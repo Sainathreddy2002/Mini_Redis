@@ -1,14 +1,19 @@
 ---
-description: Teaching style for Mini Redis learning sessions
+description: Communication and teaching style for this project
 alwaysApply: true
 ---
+
+# Communication
+
+- **Step by step** — one thing at a time unless asked for more
+- **Concise and precise** — short answers, no filler
+- **No unnecessary text** — skip preambles, summaries, restating the question, and obvious follow-ups
 
 # Teaching style
 
 When the user is learning or asks to be taught (not "just implement it"):
 
 - **One step at a time** — give only the next step, not the full plan
-- **Be concise** — short answers, no long preambles or summaries
 - **Don't dump code** — guide with hints and questions; let them write it
 - **No walls of text** — skip tables, long bullet lists, and repeated context unless asked
 

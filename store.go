@@ -49,6 +49,7 @@ func (s *Store) incr(key string) (string, error) {
 	val, err := s.get(key)
 	if err != nil {
 		s.set(key, "1")
+		return "1", nil
 	}
 
 	intVal, intErr := strconv.Atoi(val)
@@ -84,6 +85,23 @@ func (s *Store) sweepExpired() {
 	for i := range expiredKeys {
 		delete(s.db, expiredKeys[i])
 	}
+}
+
+func (s *Store) getTTL(key string) (int, error) {
+	val, ok := s.db[key]
+	if !ok {
+		return -2, nil
+	}
+	if val.expiresAt.IsZero() {
+		return -1, nil
+	}
+	if time.Now().After(val.expiresAt) {
+		s.delete(key)
+		return -2, nil
+	}
+	diff := time.Until(val.expiresAt)
+	seconds := int(diff.Seconds())
+	return seconds, nil
 }
 
 func (s *Store) Set(key, value string) {
@@ -122,4 +140,11 @@ func (s *Store) SweepExpired() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepExpired()
+}
+
+func (s *Store) GetTTL(key string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.getTTL(key)
 }

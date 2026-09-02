@@ -25,7 +25,9 @@ func ParseCommand(parts []string) (Command, error) {
 			return Command{}, errors.New("Wrong Number of arguments")
 		}
 	case "SET":
-		if len(parts) != 3 {
+		if (len(parts) == 5 && parts[3] == "EX") || len(parts) == 3 {
+			return Command{Name: parts[0], Args: parts[1:]}, nil
+		} else {
 			return Command{}, errors.New("Wrong Number of arguments")
 		}
 	case "DELETE":
@@ -50,6 +52,10 @@ func ParseCommand(parts []string) (Command, error) {
 		}
 	case "EXPIRE":
 		if len(parts) != 3 {
+			return Command{}, errors.New("Wrong Number of arguments")
+		}
+	case "TTL":
+		if len(parts) != 2 {
 			return Command{}, errors.New("Wrong Number of arguments")
 		}
 	default:
@@ -132,4 +138,8 @@ func NullBulkString() []byte {
 func ArrayResponse(responseQueue [][]byte) []byte {
 	prefix := []byte("*" + strconv.Itoa(len(responseQueue)) + "\r\n")
 	return append(prefix, bytes.Join(responseQueue, []byte(""))...)
+}
+
+func IntegerResponse(num int) []byte {
+	return []byte(":" + strconv.Itoa(num) + "\r\n")
 }

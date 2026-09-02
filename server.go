@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 )
 
@@ -13,6 +14,8 @@ func startServer() {
 		panic(err)
 	}
 	store := NewStore()
+
+	Replay(store)
 
 	//Go routine to sweep expired items
 	go StartSweeper(store)
@@ -41,7 +44,9 @@ func StartSweeper(s *Store) {
 
 func handleConnection(conn net.Conn, store *Store) {
 	defer conn.Close()
-
+	allowed := map[string]bool{
+		"SET": true, "INCR": true, "DELETE": true, "EXPIRE": true,
+	}
 	inTransaction := false
 	queue := []Command{}
 	responseQueue := [][]byte{}
@@ -52,13 +57,11 @@ func handleConnection(conn net.Conn, store *Store) {
 			fmt.Println(err)
 			return
 		}
-
 		command, commandErr := ParseCommand(parts)
 		if commandErr != nil {
 			conn.Write(SimpleStringError(commandErr.Error()))
 			continue
 		}
-
 		if command.Name == "MULTI" {
 			inTransaction = true
 			conn.Write(SimpleStringSuccess("OK"))
@@ -77,6 +80,7 @@ func handleConnection(conn net.Conn, store *Store) {
 		}
 
 		if command.Name == "EXEC" {
+
 			if !inTransaction {
 				conn.Write(SimpleStringError("ERR EXEC without MULTI"))
 				continue
@@ -86,6 +90,7 @@ func handleConnection(conn net.Conn, store *Store) {
 
 			for i := 0; i < len(queue); i++ {
 				responseQueue = append(responseQueue, ExecCommandsLocked(queue[i], store))
+				Append(queue[i].Name + " " + strings.Join(queue[i].Args, " "))
 			}
 
 			//Unlock
@@ -104,8 +109,10 @@ func handleConnection(conn net.Conn, store *Store) {
 			conn.Write(SimpleStringSuccess("QUEUED"))
 			continue
 		}
-
 		conn.Write(ExecCommands(command, store))
+		if allowed[command.Name] {
+			Append(strings.Join(parts, " "))
+		}
 		fmt.Println("Client sends his shit: ", parts)
 	}
 }
@@ -113,6 +120,11 @@ func handleConnection(conn net.Conn, store *Store) {
 func ExecCommands(command Command, store *Store) []byte {
 	switch command.Name {
 	case "SET":
+		if len(command.Args) > 2 {
+			store.Set(command.Args[0], command.Args[1])
+			store.Expire(command.Args[0], command.Args[3])
+			return SimpleStringSuccess("Set with Expire success")
+		}
 		store.Set(command.Args[0], command.Args[1])
 		return SimpleStringSuccess("Set success")
 	case "GET":
@@ -143,6 +155,12 @@ func ExecCommands(command Command, store *Store) []byte {
 		} else {
 			return SimpleStringSuccess(ok)
 		}
+	case "TTL":
+		val, err := store.GetTTL(command.Args[0])
+		if err != nil {
+			return SimpleStringError(err.Error())
+		}
+		return IntegerResponse(val)
 	default:
 		return SimpleStringSuccess("")
 	}
@@ -151,6 +169,11 @@ func ExecCommands(command Command, store *Store) []byte {
 func ExecCommandsLocked(command Command, store *Store) []byte {
 	switch command.Name {
 	case "SET":
+		if len(command.Args) > 2 {
+			store.Set(command.Args[0], command.Args[1])
+			store.expire(command.Args[0], command.Args[3])
+			return SimpleStringSuccess("Set with Expire success")
+		}
 		store.set(command.Args[0], command.Args[1])
 		return SimpleStringSuccess("Set success")
 	case "GET":
@@ -181,6 +204,12 @@ func ExecCommandsLocked(command Command, store *Store) []byte {
 		} else {
 			return SimpleStringSuccess(ok)
 		}
+	case "TTL":
+		val, err := store.getTTL(command.Args[0])
+		if err != nil {
+			return SimpleStringError(err.Error())
+		}
+		return IntegerResponse(val)
 	default:
 		return SimpleStringSuccess("")
 	}

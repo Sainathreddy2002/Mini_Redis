@@ -1,5 +1,6 @@
 {
   "editor.inlineSuggest.enabled": false,
+  "editor.suggest.preview": false,
   "editor.quickSuggestions": {
     "other": "on",
     "comments": "off",
@@ -7,5 +8,28 @@
   },
   "editor.suggestOnTriggerCharacters": true,
   "cursor.completions.enabled": false,
-  "cursor.general.enableTab": false
+  "cursor.general.enableTab": false,
+  "[go]": {
+    "editor.quickSuggestions": {
+      "other": "on",
+      "comments": "off",
+      "strings": "off"
+    },
+    "editor.wordBasedSuggestions": "off",
+    "editor.tabCompletion": "on",
+    "editor.suggest.showKeywords": false,
+    "editor.suggest.showSnippets": false
+  },
+  "gopls": {
+    "ui.completion.completeFunctionCalls": false,
+    "ui.completion.usePlaceholders": false,
+    "ui.completion.experimentalPostfixCompletion": false,
+    "ui.inlayHints.parameterNames": false,
+    "ui.inlayHints.variableTypes": false,
+    "ui.inlayHints.constantValues": false,
+    "ui.inlayHints.rangeVariableTypes": false,
+    "ui.inlayHints.compositeLiteralTypes": false,
+    "ui.inlayHints.compositeLiteralFields": false,
+    "ui.inlayHints.functionTypeParameters": false
+  }
 }
