@@ -14,6 +14,7 @@ func startServer() {
 		panic(err)
 	}
 	store := NewStore()
+	pubsub := NewPubSub()
 
 	Replay(store)
 
@@ -31,7 +32,7 @@ func startServer() {
 		fmt.Println("Client connected", conn.RemoteAddr())
 
 		// conn.Close()
-		go handleConnection(conn, store)
+		go handleConnection(conn, store, pubsub)
 	}
 }
 
@@ -42,7 +43,7 @@ func StartSweeper(s *Store) {
 	}
 }
 
-func handleConnection(conn net.Conn, store *Store) {
+func handleConnection(conn net.Conn, store *Store, pubsub *PubSub) {
 	defer conn.Close()
 	allowed := map[string]bool{
 		"SET": true, "INCR": true, "DELETE": true, "EXPIRE": true,
@@ -62,6 +63,19 @@ func handleConnection(conn net.Conn, store *Store) {
 			conn.Write(SimpleStringError(commandErr.Error()))
 			continue
 		}
+
+		//Pub and Sub
+		if command.Name == "SUBSCRIBE" {
+			msg := pubsub.Subscribe(command.Args[0], conn)
+			conn.Write(SimpleStringSuccess(msg))
+			continue
+		}
+		if command.Name == "PUBLISH" {
+			msg := pubsub.Publish(command.Args[0], conn, command.Args[1])
+			conn.Write(IntegerResponse(msg))
+			continue
+		}
+
 		if command.Name == "MULTI" {
 			inTransaction = true
 			conn.Write(SimpleStringSuccess("OK"))

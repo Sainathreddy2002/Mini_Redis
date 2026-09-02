@@ -58,6 +58,14 @@ func ParseCommand(parts []string) (Command, error) {
 		if len(parts) != 2 {
 			return Command{}, errors.New("Wrong Number of arguments")
 		}
+	case "SUBSCRIBE":
+		if len(parts) != 2 {
+			return Command{}, errors.New("Wrong Number of arguments")
+		}
+	case "PUBLISH":
+		if len(parts) != 3 {
+			return Command{}, errors.New("Wrong Number of arguments")
+		}
 	default:
 		return Command{}, errors.New("Invalid Command")
 	}
