@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-func startServer() {
-	listener, err := net.Listen("tcp", ":6379")
+func startServer(port string) {
+	listener, err := net.Listen("tcp", port)
 	if err != nil {
 		panic(err)
 	}
@@ -22,7 +22,7 @@ func startServer() {
 	go StartSweeper(store)
 
 	defer listener.Close()
-	fmt.Println("Server listening on :6379")
+	fmt.Println("Server listening on " + port)
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
@@ -66,8 +66,8 @@ func handleConnection(conn net.Conn, store *Store, pubsub *PubSub) {
 
 		//Pub and Sub
 		if command.Name == "SUBSCRIBE" {
-			msg := pubsub.Subscribe(command.Args[0], conn)
-			conn.Write(SimpleStringSuccess(msg))
+			pubsub.Subscribe(command.Args[0], conn)
+			conn.Write(ArrayResponse([][]byte{BulkString("subscribe"), BulkString(command.Args[0]), IntegerResponse(1)}))
 			continue
 		}
 		if command.Name == "PUBLISH" {

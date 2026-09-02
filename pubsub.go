@@ -16,18 +16,16 @@ func NewPubSub() *PubSub {
 	}
 }
 
-func (ps *PubSub) Subscribe(channel string, conn net.Conn) string {
+func (ps *PubSub) Subscribe(channel string, conn net.Conn) {
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
 
 	connections, ok := ps.channels[channel]
 	if !ok {
 		ps.channels[channel] = []net.Conn{conn}
-		return "Created new Channel"
 	}
 	connections = append(connections, conn)
 	ps.channels[channel] = connections
-	return "Subscribed"
 }
 
 func (ps *PubSub) Publish(channel string, conn net.Conn, msg string) int {
@@ -39,7 +37,7 @@ func (ps *PubSub) Publish(channel string, conn net.Conn, msg string) int {
 		return 0
 	}
 	for i := range connections {
-		connections[i].Write([]byte(msg))
+		connections[i].Write(ArrayResponse([][]byte{BulkString("message"), BulkString(channel), BulkString(msg)}))
 	}
 	return len(connections)
 }
