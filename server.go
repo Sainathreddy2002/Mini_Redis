@@ -52,6 +52,17 @@ func handleConnection(conn net.Conn, store *Store) {
 			conn.Write(SimpleStringSuccess("OK"))
 			continue
 		}
+		if command.Name == "DISCARD" {
+			if !inTransaction {
+				conn.Write(SimpleStringError("ERR DISCARD without MULTI"))
+				continue
+			}
+			inTransaction = false
+			queue = []Command{}
+			responseQueue = [][]byte{}
+			conn.Write(SimpleStringSuccess("OK"))
+			continue
+		}
 
 		if command.Name == "EXEC" {
 			if !inTransaction {
@@ -102,6 +113,24 @@ func ExecCommands(command Command, store *Store) []byte {
 	case "DELETE":
 		store.Delete(command.Args[0])
 		return SimpleStringSuccess("Delete successful")
+	case "EXEC":
+		return SimpleStringError("ERR Discard without MULTI")
+	case "DISCARD":
+		return SimpleStringError("ERR Discard without MULTI")
+	case "INCR":
+		val, err := store.Incr(command.Args[0])
+		if err != nil {
+			return NullBulkString()
+		} else {
+			return BulkString(val)
+		}
+	case "EXPIRE":
+		ok, err := store.Expire(command.Args[0], command.Args[1])
+		if err != nil {
+			return SimpleStringError(err.Error())
+		} else {
+			return SimpleStringSuccess(ok)
+		}
 	default:
 		return SimpleStringSuccess("")
 	}
@@ -122,6 +151,24 @@ func ExecCommandsLocked(command Command, store *Store) []byte {
 	case "DELETE":
 		store.delete(command.Args[0])
 		return SimpleStringSuccess("Delete successful")
+	case "EXEC":
+		return SimpleStringError("ERR Discard without MULTI")
+	case "DISCARD":
+		return SimpleStringError("ERR Discard without MULTI")
+	case "INCR":
+		val, err := store.incr(command.Args[0])
+		if err != nil {
+			return NullBulkString()
+		} else {
+			return BulkString(val)
+		}
+	case "EXPIRE":
+		ok, err := store.expire(command.Args[0], command.Args[1])
+		if err != nil {
+			return SimpleStringError(err.Error())
+		} else {
+			return SimpleStringSuccess(ok)
+		}
 	default:
 		return SimpleStringSuccess("")
 	}
