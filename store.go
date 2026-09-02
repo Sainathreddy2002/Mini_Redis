@@ -74,6 +74,18 @@ func (s *Store) expire(key string, expTime string) (string, error) {
 	return "Ok", nil
 }
 
+func (s *Store) sweepExpired() {
+	var expiredKeys []string
+	for key, value := range s.db {
+		if !value.expiresAt.IsZero() && time.Now().After(value.expiresAt) {
+			expiredKeys = append(expiredKeys, key)
+		}
+	}
+	for i := range expiredKeys {
+		delete(s.db, expiredKeys[i])
+	}
+}
+
 func (s *Store) Set(key, value string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -104,4 +116,10 @@ func (s *Store) Expire(key string, expTime string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.expire(key, expTime)
+}
+
+func (s *Store) SweepExpired() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sweepExpired()
 }

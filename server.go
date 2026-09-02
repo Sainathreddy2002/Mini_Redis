@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"time"
 )
 
 func startServer() {
@@ -12,6 +13,10 @@ func startServer() {
 		panic(err)
 	}
 	store := NewStore()
+
+	//Go routine to sweep expired items
+	go StartSweeper(store)
+
 	defer listener.Close()
 	fmt.Println("Server listening on :6379")
 	for {
@@ -24,6 +29,13 @@ func startServer() {
 
 		// conn.Close()
 		go handleConnection(conn, store)
+	}
+}
+
+func StartSweeper(s *Store) {
+	ticker := time.NewTicker(1 * time.Second)
+	for range ticker.C {
+		s.SweepExpired()
 	}
 }
 
