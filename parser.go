@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -88,7 +87,6 @@ func ParseRESP(reader *bufio.Reader) ([]string, error) {
 	if countErr != nil {
 		return nil, countErr
 	}
-	fmt.Println("Count is ", count)
 	commandArr := make([]string, 0, count)
 	for range count {
 		lengthLine, err := reader.ReadString('\n')
@@ -97,7 +95,7 @@ func ParseRESP(reader *bufio.Reader) ([]string, error) {
 		}
 		lengthLine = strings.TrimSpace(lengthLine)
 		if len(lengthLine) == 0 {
-			return nil, errors.New("Zero length bish")
+			return nil, errors.New("zero-length bulk string header")
 		}
 		if lengthLine[0] != '$' {
 			return nil, errors.New("expected bulk string")
@@ -106,14 +104,12 @@ func ParseRESP(reader *bufio.Reader) ([]string, error) {
 		if lenErr != nil {
 			return nil, lenErr
 		}
-		fmt.Println("Length of string: ", length)
 		buf := make([]byte, length)
 		_, readErr := io.ReadFull(reader, buf)
 		if readErr != nil {
 			return nil, readErr
 		}
 		value := string(buf)
-		fmt.Println("String : ", value)
 		terminator := make([]byte, 2)
 		_, terminatorErr := io.ReadFull(reader, terminator)
 		if terminatorErr != nil {

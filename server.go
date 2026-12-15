@@ -127,7 +127,7 @@ func handleConnection(conn net.Conn, store *Store, pubsub *PubSub) {
 		if allowed[command.Name] {
 			Append(strings.Join(parts, " "))
 		}
-		fmt.Println("Client sends his shit: ", parts)
+		fmt.Println("Command:", parts)
 	}
 }
 
